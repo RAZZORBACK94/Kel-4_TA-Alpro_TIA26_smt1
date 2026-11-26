@@ -22,10 +22,58 @@ struct jadwal
     string mapel;
 };
 
-void tampilkanJadwal(const string hari[], int jumlahHari,
-                     const jadwal* jadwalKu, int jumlahJadwal,
-                     int lebarHari, int lebarJam)
+template <typename T>
+void tambahElemen(T*& arr, int& jumlah, const T& nilaiBaru)
 {
+    T* baru = new T[jumlah + 1];
+    for (int i = 0; i < jumlah; i++)
+    {
+        baru[i] = arr[i];
+    }
+    baru[jumlah] = nilaiBaru;
+
+    delete[] arr;
+    arr = baru;
+    jumlah++;
+}
+
+template <typename T>
+void hapusElemen(T*& arr, int& jumlah, int index)
+{
+    T* baru = (jumlah - 1 > 0) ? new T[jumlah - 1] : nullptr;
+    for (int i = 0, j = 0; i < jumlah; i++)
+    {
+        if (i != index)
+        {
+            baru[j++] = arr[i];
+        }
+    }
+
+    delete[] arr;
+    arr = baru;
+    jumlah--;
+}
+
+void tampilkanJadwal(const string hari[], int jumlahHari,
+                     const string ruangan[],
+                     const jadwal* jadwalKu, int jumlahJadwal,
+                     bool modeDaftar = false,
+                     int lebarHari = 8, int lebarJam = 13)
+{
+    if (modeDaftar)
+    {
+        cout << "\n=== DAFTAR JADWAL ===" << endl;
+        for (int i = 0; i < jumlahJadwal; i++)
+        {
+            cout << i + 1 << ". "
+                 << jadwalKu[i].mapel << " | "
+                 << hari[jadwalKu[i].hariId] << " | jam ke-"
+                 << jadwalKu[i].jamPel << " | ruang "
+                 << ruangan[jadwalKu[i].ruangId] << endl;
+        }
+        return;
+    }
+
     cout << "\nJADWAL SAYA" << endl;
     cout << string(30, '=') << endl;
 
@@ -80,20 +128,6 @@ void tampilkanJadwal(const string hari[], int jumlahHari,
     }
 }
 
-void tampilkanDaftarJadwal(const string hari[], const string ruangan[],
-                           const jadwal* jadwalKu, int jumlahJadwal)
-{
-    cout << "\n=== DAFTAR JADWAL ===" << endl;
-    for (int i = 0; i < jumlahJadwal; i++)
-    {
-        cout << i + 1 << ". "
-             << jadwalKu[i].mapel << " | "
-             << hari[jadwalKu[i].hariId] << " | jam ke-"
-             << jadwalKu[i].jamPel << " | ruang "
-             << ruangan[jadwalKu[i].ruangId] << endl;
-    }
-}
-
 bool isRuanganTersedia(const ketersediaan* ruangDipakai, int jumlahTerpakai,
                        int hariId, int jamPel, int ruangId,
                        int abaikanHari = -1, int abaikanJam = -1, int abaikanRuang = -1)
@@ -117,10 +151,32 @@ bool isRuanganTersedia(const ketersediaan* ruangDipakai, int jumlahTerpakai,
     return true;
 }
 
+bool isWaktuJadwalKosong(const jadwal* jadwalKu, int jumlahJadwal,
+                          int hariId, int jamPel, int abaikanIndex = -1)
+{
+    for (int i = 0; i < jumlahJadwal; i++)
+    {
+        if (i == abaikanIndex)
+        {
+            continue;
+        }
+
+        if (jadwalKu[i].hariId == hariId && jadwalKu[i].jamPel == jamPel)
+        {
+            cout << "Anda sudah memiliki jadwal [" << jadwalKu[i].mapel
+                 << "] pada hari dan jam tersebut!" << endl;
+            return false;
+        }
+    }
+    return true;
+}
+
 bool inputDetailJadwal(const string hari[], int jumlahHari,
                        const string ruangan[], int jumlahRuangan,
+                       const jadwal* jadwalKu, int jumlahJadwal,
                        const ketersediaan* ruangDipakai, int jumlahTerpakai,
                        int& pilihHari, int& jamPel, int& pilihRuang, string& mapel,
+                       int abaikanIndex = -1,
                        int abaikanHari = -1, int abaikanJam = -1, int abaikanRuang = -1)
 {
     cout << "Pilih Hari:" << endl;
@@ -147,6 +203,11 @@ bool inputDetailJadwal(const string hari[], int jumlahHari,
         cin.clear();
         cin.ignore(1000, '\n');
         cout << "Input jam pelajaran tidak valid!" << endl;
+        return false;
+    }
+
+    if (!isWaktuJadwalKosong(jadwalKu, jumlahJadwal, pilihHari, jamPel, abaikanIndex))
+    {
         return false;
     }
 
@@ -197,6 +258,34 @@ bool inputDetailJadwal(const string hari[], int jumlahHari,
     return true;
 }
 
+int pilihIndexJadwal(const string hari[], int jumlahHari,
+                     const string ruangan[],
+                     const jadwal* jadwalKu, int jumlahJadwal,
+                     const string& aksi)
+{
+    if (jumlahJadwal == 0)
+    {
+        cout << "\nBelum ada jadwal yang dapat " << aksi << "!" << endl;
+        return -1;
+    }
+
+    tampilkanJadwal(hari, jumlahHari, ruangan, jadwalKu, jumlahJadwal, true);
+
+    int pilih = 0;
+    cout << "\nPilih nomor jadwal yang ingin " << aksi << " (1-" << jumlahJadwal << "): ";
+    cin >> pilih;
+
+    if (cin.fail() || pilih < 1 || pilih > jumlahJadwal)
+    {
+        cin.clear();
+        cin.ignore(1000, '\n');
+        cout << "Pilihan tidak valid!" << endl;
+        return -1;
+    }
+
+    return pilih - 1;
+}
+
 void tambahJadwal(const string hari[], int jumlahHari,
                   const string ruangan[], int jumlahRuangan,
                   jadwal*& jadwalKu, int& jumlahJadwal,
@@ -209,35 +298,15 @@ void tambahJadwal(const string hari[], int jumlahHari,
 
     cout << "\n=== TAMBAH JADWAL ===" << endl;
     if (!inputDetailJadwal(hari, jumlahHari, ruangan, jumlahRuangan,
+                           jadwalKu, jumlahJadwal,
                            ruangDipakai, jumlahTerpakai,
                            pilihHari, jamPel, pilihRuang, mapel))
     {
         return;
     }
 
-    // 1. Perbesar array jadwalKu dan tambahkan jadwal baru
-    jadwal* jadwalBaru = new jadwal[jumlahJadwal + 1];
-    for (int i = 0; i < jumlahJadwal; i++)
-    {
-        jadwalBaru[i] = jadwalKu[i];
-    }
-    jadwalBaru[jumlahJadwal] = { pilihHari, jamPel, pilihRuang, mapel };
-
-    delete[] jadwalKu;
-    jadwalKu = jadwalBaru;
-    jumlahJadwal++;
-
-    // 2. Perbesar array ruangDipakai dan tandai ruangan terpakai
-    ketersediaan* ruangBaru = new ketersediaan[jumlahTerpakai + 1];
-    for (int i = 0; i < jumlahTerpakai; i++)
-    {
-        ruangBaru[i] = ruangDipakai[i];
-    }
-    ruangBaru[jumlahTerpakai] = { pilihHari, jamPel, pilihRuang };
-
-    delete[] ruangDipakai;
-    ruangDipakai = ruangBaru;
-    jumlahTerpakai++;
+    tambahElemen(jadwalKu, jumlahJadwal, jadwal{ pilihHari, jamPel, pilihRuang, mapel });
+    tambahElemen(ruangDipakai, jumlahTerpakai, ketersediaan{ pilihHari, jamPel, pilihRuang });
 
     cout << "\nJadwal [" << mapel << "] berhasil ditambahkan pada hari "
          << hari[pilihHari] << ", jam ke-" << jamPel
@@ -249,27 +318,12 @@ void ubahJadwal(const string hari[], int jumlahHari,
                 jadwal* jadwalKu, int jumlahJadwal,
                 ketersediaan*& ruangDipakai, int& jumlahTerpakai)
 {
-    if (jumlahJadwal == 0)
+    int index = pilihIndexJadwal(hari, jumlahHari, ruangan, jadwalKu, jumlahJadwal, "diubah");
+    if (index == -1)
     {
-        cout << "\nBelum ada jadwal yang dapat diubah!" << endl;
         return;
     }
 
-    tampilkanDaftarJadwal(hari, ruangan, jadwalKu, jumlahJadwal);
-
-    int pilih = 0;
-    cout << "\nPilih nomor jadwal yang ingin diubah (1-" << jumlahJadwal << "): ";
-    cin >> pilih;
-
-    if (cin.fail() || pilih < 1 || pilih > jumlahJadwal)
-    {
-        cin.clear();
-        cin.ignore(1000, '\n');
-        cout << "Pilihan tidak valid!" << endl;
-        return;
-    }
-
-    int index = pilih - 1;
     jadwal lama = jadwalKu[index];
 
     int pilihHari = -1;
@@ -279,9 +333,10 @@ void ubahJadwal(const string hari[], int jumlahHari,
 
     cout << "\n=== INPUT JADWAL BARU ===" << endl;
     if (!inputDetailJadwal(hari, jumlahHari, ruangan, jumlahRuangan,
+                           jadwalKu, jumlahJadwal,
                            ruangDipakai, jumlahTerpakai,
                            pilihHari, jamPel, pilihRuang, mapel,
-                           lama.hariId, lama.jamPel, lama.ruangId))
+                           index, lama.hariId, lama.jamPel, lama.ruangId))
     {
         return;
     }
@@ -305,16 +360,7 @@ void ubahJadwal(const string hari[], int jumlahHari,
 
     if (!diperbarui)
     {
-        ketersediaan* ruangBaru = new ketersediaan[jumlahTerpakai + 1];
-        for (int i = 0; i < jumlahTerpakai; i++)
-        {
-            ruangBaru[i] = ruangDipakai[i];
-        }
-        ruangBaru[jumlahTerpakai] = { pilihHari, jamPel, pilihRuang };
-
-        delete[] ruangDipakai;
-        ruangDipakai = ruangBaru;
-        jumlahTerpakai++;
+        tambahElemen(ruangDipakai, jumlahTerpakai, ketersediaan{ pilihHari, jamPel, pilihRuang });
     }
 
     cout << "\nJadwal berhasil diubah menjadi [" << mapel << "] pada hari "
@@ -322,72 +368,30 @@ void ubahJadwal(const string hari[], int jumlahHari,
          << ", di ruang " << ruangan[pilihRuang] << "!" << endl;
 }
 
-void hapusJadwal(const string hari[], const string ruangan[],
+void hapusJadwal(const string hari[], int jumlahHari,
+                 const string ruangan[],
                  jadwal*& jadwalKu, int& jumlahJadwal,
                  ketersediaan*& ruangDipakai, int& jumlahTerpakai)
 {
-    if (jumlahJadwal == 0)
+    int index = pilihIndexJadwal(hari, jumlahHari, ruangan, jadwalKu, jumlahJadwal, "dihapus");
+    if (index == -1)
     {
-        cout << "\nBelum ada jadwal yang dapat dihapus!" << endl;
         return;
     }
 
-    tampilkanDaftarJadwal(hari, ruangan, jadwalKu, jumlahJadwal);
-
-    int pilih = 0;
-    cout << "\nPilih nomor jadwal yang ingin dihapus (1-" << jumlahJadwal << "): ";
-    cin >> pilih;
-
-    if (cin.fail() || pilih < 1 || pilih > jumlahJadwal)
-    {
-        cin.clear();
-        cin.ignore(1000, '\n');
-        cout << "Pilihan tidak valid!" << endl;
-        return;
-    }
-
-    int index = pilih - 1;
     jadwal terhapus = jadwalKu[index];
+    hapusElemen(jadwalKu, jumlahJadwal, index);
 
-    // 1. Hapus elemen dari jadwalKu
-    jadwal* jadwalBaru = (jumlahJadwal - 1 > 0) ? new jadwal[jumlahJadwal - 1] : nullptr;
-    for (int i = 0, j = 0; i < jumlahJadwal; i++)
-    {
-        if (i != index)
-        {
-            jadwalBaru[j++] = jadwalKu[i];
-        }
-    }
-    delete[] jadwalKu;
-    jadwalKu = jadwalBaru;
-    jumlahJadwal--;
-
-    // 2. Bebaskan ruangan pada ruangDipakai
-    int idxRuang = -1;
+    // Bebaskan ruangan pada ruangDipakai
     for (int i = 0; i < jumlahTerpakai; i++)
     {
         if (ruangDipakai[i].hariId == terhapus.hariId &&
             ruangDipakai[i].jamPel == terhapus.jamPel &&
             ruangDipakai[i].ruangId == terhapus.ruangId)
         {
-            idxRuang = i;
+            hapusElemen(ruangDipakai, jumlahTerpakai, i);
             break;
         }
-    }
-
-    if (idxRuang != -1)
-    {
-        ketersediaan* ruangBaru = (jumlahTerpakai - 1 > 0) ? new ketersediaan[jumlahTerpakai - 1] : nullptr;
-        for (int i = 0, j = 0; i < jumlahTerpakai; i++)
-        {
-            if (i != idxRuang)
-            {
-                ruangBaru[j++] = ruangDipakai[i];
-            }
-        }
-        delete[] ruangDipakai;
-        ruangDipakai = ruangBaru;
-        jumlahTerpakai--;
     }
 
     cout << "\nJadwal [" << terhapus.mapel << "] pada hari "
@@ -452,7 +456,7 @@ int main()
     int menu = 0;
     do
     {
-        tampilkanJadwal(hari, jumlahHari, jadwalKu, jumlahJadwal, lebarHari, lebarJam);
+        tampilkanJadwal(hari, jumlahHari, ruangan, jadwalKu, jumlahJadwal, false, lebarHari, lebarJam);
 
         cout << "\n=== MENU JADWAL ===" << endl;
         cout << "1. Lihat Daftar Jadwal" << endl;
@@ -474,7 +478,7 @@ int main()
         switch (menu)
         {
             case 1:
-                tampilkanDaftarJadwal(hari, ruangan, jadwalKu, jumlahJadwal);
+                tampilkanJadwal(hari, jumlahHari, ruangan, jadwalKu, jumlahJadwal, true);
                 break;
 
             case 2:
@@ -488,8 +492,8 @@ int main()
                 break;
 
             case 4:
-                hapusJadwal(hari, ruangan, jadwalKu, jumlahJadwal,
-                            ruangDipakai, jumlahTerpakai);
+                hapusJadwal(hari, jumlahHari, ruangan,
+                            jadwalKu, jumlahJadwal, ruangDipakai, jumlahTerpakai);
                 break;
 
             case 0:
